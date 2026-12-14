@@ -45,6 +45,7 @@ def buscar_dados_funcionario(nome: str) -> FuncionarioResumo:
                 ferias_vencidas=True,
                 dias_ferias_disponiveis=20,
                 ultimo_afastamento="2024-11-15",
+                gestor="Maria Gerente",
             )
         case _:
             raise ValueError(f"Funcionário '{nome}' não encontrado")

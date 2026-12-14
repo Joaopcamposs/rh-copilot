@@ -7,40 +7,37 @@ API em **FastAPI** de um assistente de RH com IA (demo de hackathon). Um agente 
 ## Como rodar
 
 ```bash
-cp .env.example .env   # preencha GOOGLE_API_KEY
+cp .env.example .env   # preencha GOOGLE_API_KEY e os TOKEN_*
 uv sync
 uv run uvicorn main:app --reload
 ```
 
-Documentação interativa em http://localhost:8000/docs.
+Documentação interativa em http://localhost:8000/docs. Testes: `uv run pytest -q`.
 
 ## Endpoints
 
-| Método | Rota | Descrição |
+| Método | Rota | Quem acessa |
 |---|---|---|
-| POST | `/assistente-funcionario` | Pergunta sobre o próprio funcionário (ou informado, no caso de gestor) |
-| POST | `/assistente-gestor` | Gestor consulta outro funcionário |
-| POST | `/assistente-rh` | Consulta pelo RH |
-| GET | `/relatorio-funcionario?nome=...` | Relatório em PDF |
+| POST | `/assistente-funcionario` | Funcionário (próprios dados); gestor/RH informam `nome` |
+| POST | `/assistente-gestor` | Gestor, apenas para a própria equipe |
+| POST | `/assistente-rh` | Somente RH, qualquer funcionário |
+| GET | `/relatorio-funcionario?nome=...` | Mesmas regras de acesso; retorna PDF |
 
-Autenticação via `Authorization: Bearer <token>`, com os tokens de demo `funcionario`, `gestor` e `rh`.
+Autenticação via `Authorization: Bearer <token>`. Os tokens de demonstração (`TOKEN_FUNCIONARIO`, `TOKEN_GESTOR`, `TOKEN_RH`) são definidos no `.env`.
 
 Exemplo:
 
 ```bash
 curl -X POST localhost:8000/assistente-funcionario \
-  -H "Authorization: Bearer funcionario" \
+  -H "Authorization: Bearer $TOKEN_FUNCIONARIO" \
   -H "Content-Type: application/json" \
   -d '{"pergunta": "Tenho férias vencidas?"}'
 ```
 
 ## Limitações conhecidas
 
-- Tokens fixos no código (`auth.py`); falta JWT/OAuth.
-- `/assistente-rh` não verifica o perfil e `/assistente-gestor` não limita o gestor à própria equipe.
-- Agente usa `initialize_agent` com `AgentType.OPENAI_FUNCTIONS` e `gemini-1.5-pro`, que precisam ser migrados (tool calling / LangGraph e modelo atual).
-- Cache sem TTL, guardando o prompt em vez da resposta.
-- Dados em memória (`db.py`), sem banco real, sem testes, sem Docker/CI.
+- Autenticação simplificada por tokens estáticos no `.env`; em produção, use JWT/OAuth.
+- Dados fictícios em memória (`db.py`), sem banco real.
 - Dados de RH são enviados a um LLM externo: avaliar LGPD, consentimento e auditoria.
 
 ## Licença

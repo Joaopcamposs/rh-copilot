@@ -1,11 +1,18 @@
+import os
+from dotenv import load_dotenv
 from fastapi import HTTPException, Security
 from fastapi.security import HTTPAuthorizationCredentials, HTTPBearer
 
-TOKENS = {
-    "funcionario": {"tipo": "funcionario", "nome": "João Silva"},
-    "gestor": {"tipo": "gestor", "nome": "Maria Gerente"},
-    "rh": {"tipo": "rh", "nome": "Carlos RH"},
+load_dotenv()
+
+# Usuários de demonstração. Os tokens vêm do .env (TOKEN_FUNCIONARIO, TOKEN_GESTOR, TOKEN_RH)
+USUARIOS = {
+    "TOKEN_FUNCIONARIO": {"tipo": "funcionario", "nome": "João Silva"},
+    "TOKEN_GESTOR": {"tipo": "gestor", "nome": "Maria Gerente"},
+    "TOKEN_RH": {"tipo": "rh", "nome": "Carlos RH"},
 }
+
+TOKENS = {os.getenv(var): user for var, user in USUARIOS.items() if os.getenv(var)}
 
 bearer_scheme = HTTPBearer(auto_error=True)
 

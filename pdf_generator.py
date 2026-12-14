@@ -1,3 +1,4 @@
+import tempfile
 from reportlab.lib.pagesizes import A4
 from reportlab.platypus import SimpleDocTemplate, Paragraph, Spacer
 from reportlab.lib.styles import getSampleStyleSheet
@@ -5,7 +6,9 @@ from models import FuncionarioResumo
 
 
 def gerar_pdf_relatorio(funcionario: FuncionarioResumo) -> str:
-    path = f"/tmp/relatorio_{funcionario.nome.replace(' ', '_')}.pdf"
+    # Arquivo temporário com nome único (removido após o envio)
+    with tempfile.NamedTemporaryFile(suffix=".pdf", delete=False) as arquivo:
+        path = arquivo.name
 
     doc = SimpleDocTemplate(path, pagesize=A4)
     styles = getSampleStyleSheet()

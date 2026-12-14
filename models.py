@@ -13,6 +13,7 @@ class FuncionarioResumo(BaseModel):
     ferias_vencidas: bool
     dias_ferias_disponiveis: int
     ultimo_afastamento: Optional[str] = None
+    gestor: Optional[str] = None  # Nome do gestor direto
 
 
 class RHRequest(BaseModel):
