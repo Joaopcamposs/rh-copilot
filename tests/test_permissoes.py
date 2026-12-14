@@ -13,7 +13,7 @@ from fastapi.testclient import TestClient
 
 import main
 
-main.responder_pergunta = lambda pergunta, dados: f"ok {dados.nome}"
+main.responder_pergunta = lambda pergunta, user, nome: f"ok {user['nome']} sobre {nome}"
 
 
 @pytest.fixture(scope="module")
@@ -88,6 +88,9 @@ def test_gestor_so_consulta_a_equipe(client):
 def test_rh_consulta_qualquer_um(client):
     assert post(client, "/assistente-rh", "carlos", "Maria Gerente").status_code == 200
     assert post(client, "/assistente-rh", "carlos", "Ninguém").status_code == 404
+    assert (
+        post(client, "/assistente-rh", "carlos").status_code == 200
+    )  # nome é opcional
 
 
 def test_relatorio_pdf(client):

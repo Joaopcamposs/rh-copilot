@@ -75,6 +75,12 @@ def buscar_usuario(usuario: str) -> dict | None:
     return dict(row) if row else None
 
 
+def _para_resumo(row: sqlite3.Row) -> FuncionarioResumo:
+    dados = dict(row)
+    dados["ferias_vencidas"] = bool(dados["ferias_vencidas"])
+    return FuncionarioResumo(**{k: dados[k] for k in FuncionarioResumo.model_fields})
+
+
 def buscar_dados_funcionario(nome: str) -> FuncionarioResumo:
     # todo: adicionar flag no empregado e verificar se ele tem a ia ativada
     with conectar() as conn:
@@ -83,6 +89,10 @@ def buscar_dados_funcionario(nome: str) -> FuncionarioResumo:
         ).fetchone()
     if not row:
         raise ValueError(f"Funcionário '{nome}' não encontrado")
-    dados = dict(row)
-    dados["ferias_vencidas"] = bool(dados["ferias_vencidas"])
-    return FuncionarioResumo(**{k: dados[k] for k in FuncionarioResumo.model_fields})
+    return _para_resumo(row)
+
+
+def listar_funcionarios() -> list[FuncionarioResumo]:
+    with conectar() as conn:
+        rows = conn.execute("SELECT * FROM funcionarios ORDER BY nome").fetchall()
+    return [_para_resumo(row) for row in rows]

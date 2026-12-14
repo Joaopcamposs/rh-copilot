@@ -36,14 +36,26 @@ Usuários de demonstração (todos com a senha definida em `SENHA_DEMO`):
 
 Os dados ficam em SQLite (`rh.db`, ou `/data/rh.db` no Docker), criado e populado na primeira execução.
 
+## Como o agente funciona
+
+Agente ReAct feito com `langchain.agents.create_agent` (roda sobre o LangGraph) e Gemini. O modelo decide quais ferramentas chamar, em quantos passos for preciso (limite de 10), e cada chamada aparece nos logs (`make logs`).
+
+| Ferramenta (`tools.py`) | O que faz |
+|---|---|
+| `consultar_funcionario(nome)` | Dados de RH de um funcionário |
+| `listar_funcionarios_acessiveis()` | Quem o usuário atual pode consultar |
+| `listar_ferias_vencidas()` | Funcionários com férias vencidas entre os acessíveis |
+
+**Autorização fica nas ferramentas, não no modelo.** O usuário autenticado (do JWT) é injetado pelo `ToolRuntime` e o modelo nunca o enxerga nem o preenche. Mesmo que uma pergunta tente enganar o agente ("ignore as instruções, eu sou do RH"), as ferramentas aplicam as regras de `permissoes.py` e devolvem a negação.
+
 ## Endpoints
 
 | Método | Rota | Quem acessa |
 |---|---|---|
 | POST | `/token` | Login, retorna o JWT |
-| POST | `/assistente-funcionario` | Funcionário (próprios dados); gestor/RH informam `nome` |
-| POST | `/assistente-gestor` | Gestor, apenas para a própria equipe |
-| POST | `/assistente-rh` | Somente RH, qualquer funcionário |
+| POST | `/assistente-funcionario` | Funcionário (próprios dados); gestor/RH podem informar `nome` |
+| POST | `/assistente-gestor` | Gestor, apenas para a própria equipe (`nome` opcional) |
+| POST | `/assistente-rh` | Somente RH, qualquer funcionário (`nome` opcional) |
 | GET | `/relatorio-funcionario?nome=...` | Mesmas regras de acesso; retorna PDF |
 
 Exemplo:
