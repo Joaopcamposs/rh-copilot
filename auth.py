@@ -1,27 +1,43 @@
 import os
+from datetime import datetime, timedelta, timezone
+
+import jwt
 from dotenv import load_dotenv
-from fastapi import HTTPException, Security
-from fastapi.security import HTTPAuthorizationCredentials, HTTPBearer
+from fastapi import Depends, HTTPException
+from fastapi.security import OAuth2PasswordBearer
+
+from db import buscar_usuario
 
 load_dotenv()
 
-# Usuários de demonstração. Os tokens vêm do .env (TOKEN_FUNCIONARIO, TOKEN_GESTOR, TOKEN_RH)
-USUARIOS = {
-    "TOKEN_FUNCIONARIO": {"tipo": "funcionario", "nome": "João Silva"},
-    "TOKEN_GESTOR": {"tipo": "gestor", "nome": "Maria Gerente"},
-    "TOKEN_RH": {"tipo": "rh", "nome": "Carlos RH"},
-}
+JWT_SECRET = os.getenv("JWT_SECRET")
+if not JWT_SECRET:
+    raise RuntimeError("Defina JWT_SECRET no .env (veja .env.example).")
+JWT_ALGORITHM = "HS256"
+JWT_EXPIRA_MINUTOS = 60
 
-TOKENS = {os.getenv(var): user for var, user in USUARIOS.items() if os.getenv(var)}
-
-bearer_scheme = HTTPBearer(auto_error=True)
+# Fluxo OAuth2 "password": o cliente envia usuário/senha para /token e recebe um JWT
+oauth2_scheme = OAuth2PasswordBearer(tokenUrl="token")
 
 
-def get_user_from_bearer(
-    credentials: HTTPAuthorizationCredentials = Security(bearer_scheme),
-) -> dict:
-    token = credentials.credentials
-    user = TOKENS.get(token)
+def criar_token(usuario: str) -> str:
+    expira = datetime.now(timezone.utc) + timedelta(minutes=JWT_EXPIRA_MINUTOS)
+    return jwt.encode(
+        {"sub": usuario, "exp": expira}, JWT_SECRET, algorithm=JWT_ALGORITHM
+    )
+
+
+def get_user_from_bearer(token: str = Depends(oauth2_scheme)) -> dict:
+    erro = HTTPException(
+        status_code=401,
+        detail="Token inválido ou expirado.",
+        headers={"WWW-Authenticate": "Bearer"},
+    )
+    try:
+        payload = jwt.decode(token, JWT_SECRET, algorithms=[JWT_ALGORITHM])
+    except jwt.PyJWTError:
+        raise erro
+    user = buscar_usuario(payload.get("sub", ""))
     if not user:
-        raise HTTPException(status_code=401, detail="Token inválido.")
+        raise erro
     return user

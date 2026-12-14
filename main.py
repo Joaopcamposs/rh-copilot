@@ -1,17 +1,37 @@
 import logging
 import os
+from contextlib import asynccontextmanager
 from fastapi import FastAPI, Depends, HTTPException
+from fastapi.security import OAuth2PasswordRequestForm
 from fastapi.responses import FileResponse
 from starlette.background import BackgroundTask
 from models import RHRequest, FuncionarioResumo
 from agent import responder_pergunta
-from auth import get_user_from_bearer
+from auth import criar_token, get_user_from_bearer
 from pdf_generator import gerar_pdf_relatorio
-from db import buscar_dados_funcionario
+from db import autenticar, buscar_dados_funcionario, criar_banco
 
 logger = logging.getLogger(__name__)
 
-app = FastAPI(swagger_ui_parameters={"persistAuthorization": True})
+
+@asynccontextmanager
+async def lifespan(app: FastAPI):
+    criar_banco()
+    yield
+
+
+app = FastAPI(lifespan=lifespan, swagger_ui_parameters={"persistAuthorization": True})
+
+
+@app.post("/token")
+def login(form: OAuth2PasswordRequestForm = Depends()):
+    if not autenticar(form.username, form.password):
+        raise HTTPException(
+            status_code=401,
+            detail="Usuário ou senha inválidos.",
+            headers={"WWW-Authenticate": "Bearer"},
+        )
+    return {"access_token": criar_token(form.username), "token_type": "bearer"}
 
 
 def buscar_autorizado(user: dict, nome: str) -> FuncionarioResumo:

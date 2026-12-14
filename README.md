@@ -6,38 +6,60 @@ API em **FastAPI** de um assistente de RH com IA (demo de hackathon). Um agente 
 
 ## Como rodar
 
+Configuração (uma vez):
+
 ```bash
-cp .env.example .env   # preencha GOOGLE_API_KEY e os TOKEN_*
-uv sync
-uv run uvicorn main:app --reload
+cp .env.example .env   # preencha GOOGLE_API_KEY, JWT_SECRET e SENHA_DEMO
 ```
 
-Documentação interativa em http://localhost:8000/docs. Testes: `uv run pytest -q`.
+Com Docker (recomendado):
+
+```bash
+make up      # sobe a API em http://localhost:8000/docs
+make logs    # acompanha os logs
+make down    # para (o banco SQLite é mantido no volume)
+```
+
+Ou localmente: `make install` e `make run`. Veja todos os comandos com `make help`. Testes: `make test`.
+
+## Autenticação (OAuth2 + JWT)
+
+Faça login em `POST /token` (formulário `username` e `password`) para receber um JWT, e envie-o em `Authorization: Bearer <token>`. O botão **Authorize** do `/docs` faz esse fluxo automaticamente. O token expira em 60 minutos.
+
+Usuários de demonstração (todos com a senha definida em `SENHA_DEMO`):
+
+| Usuário | Perfil | Nome |
+|---|---|---|
+| `joao` | funcionário | João Silva |
+| `maria` | gestor (gestora de João) | Maria Gerente |
+| `carlos` | RH | Carlos RH |
+
+Os dados ficam em SQLite (`rh.db`, ou `/data/rh.db` no Docker), criado e populado na primeira execução.
 
 ## Endpoints
 
 | Método | Rota | Quem acessa |
 |---|---|---|
+| POST | `/token` | Login, retorna o JWT |
 | POST | `/assistente-funcionario` | Funcionário (próprios dados); gestor/RH informam `nome` |
 | POST | `/assistente-gestor` | Gestor, apenas para a própria equipe |
 | POST | `/assistente-rh` | Somente RH, qualquer funcionário |
 | GET | `/relatorio-funcionario?nome=...` | Mesmas regras de acesso; retorna PDF |
 
-Autenticação via `Authorization: Bearer <token>`. Os tokens de demonstração (`TOKEN_FUNCIONARIO`, `TOKEN_GESTOR`, `TOKEN_RH`) são definidos no `.env`.
-
 Exemplo:
 
 ```bash
+TOKEN=$(curl -s -X POST localhost:8000/token -d "username=joao&password=$SENHA_DEMO" | jq -r .access_token)
+
 curl -X POST localhost:8000/assistente-funcionario \
-  -H "Authorization: Bearer $TOKEN_FUNCIONARIO" \
+  -H "Authorization: Bearer $TOKEN" \
   -H "Content-Type: application/json" \
   -d '{"pergunta": "Tenho férias vencidas?"}'
 ```
 
 ## Limitações conhecidas
 
-- Autenticação simplificada por tokens estáticos no `.env`; em produção, use JWT/OAuth.
-- Dados fictícios em memória (`db.py`), sem banco real.
+- Projeto de demonstração: SQLite, usuários e senha única de demonstração, sem cadastro de usuários nem refresh token.
 - Dados de RH são enviados a um LLM externo: avaliar LGPD, consentimento e auditoria.
 
 ## Licença
