@@ -70,7 +70,7 @@ def autenticar(usuario: str, senha: str) -> bool:
 def buscar_usuario(usuario: str) -> dict | None:
     with conectar() as conn:
         row = conn.execute(
-            "SELECT nome, tipo FROM funcionarios WHERE usuario = ?", (usuario,)
+            "SELECT usuario, nome, tipo FROM funcionarios WHERE usuario = ?", (usuario,)
         ).fetchone()
     return dict(row) if row else None
 

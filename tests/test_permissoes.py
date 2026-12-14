@@ -13,7 +13,9 @@ from fastapi.testclient import TestClient
 
 import main
 
-main.responder_pergunta = lambda pergunta, user, nome: f"ok {user['nome']} sobre {nome}"
+main.responder_pergunta = lambda pergunta, user, nome, sessao_id: (
+    f"ok {user['nome']} sobre {nome}"
+)
 
 
 @pytest.fixture(scope="module")
@@ -98,3 +100,26 @@ def test_relatorio_pdf(client):
         "/relatorio-funcionario?nome=João Silva", headers=auth(client, "maria")
     )
     assert r.status_code == 200 and r.content.startswith(b"%PDF")
+
+
+def test_sessao_id_e_devolvido_ou_gerado(client):
+    r = client.post(
+        "/assistente-rh",
+        json={"pergunta": "x", "sessao_id": "abc"},
+        headers=auth(client, "carlos"),
+    )
+    assert r.json()["sessao_id"] == "abc"
+    assert len(post(client, "/assistente-rh", "carlos").json()["sessao_id"]) == 32
+
+
+def test_conversa_isolada_por_usuario():
+    from agent import thread_id
+
+    joao = {"usuario": "joao", "nome": "João Silva", "tipo": "funcionario"}
+    maria = {"usuario": "maria", "nome": "Maria Gerente", "tipo": "gestor"}
+    assert thread_id(joao, "abc") != thread_id(maria, "abc")
+
+
+def test_apagar_conversa(client):
+    r = client.delete("/conversas/abc", headers=auth(client, "carlos"))
+    assert r.status_code == 204

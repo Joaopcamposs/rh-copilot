@@ -1,4 +1,4 @@
-from pydantic import BaseModel
+from pydantic import BaseModel, Field
 from typing import Optional
 
 
@@ -19,6 +19,9 @@ class FuncionarioResumo(BaseModel):
 class RHRequest(BaseModel):
     pergunta: str
     nome: Optional[str] = None  # Se for funcionário, pode omitir
+    sessao_id: Optional[str] = Field(
+        None, max_length=64
+    )  # Omita para iniciar uma conversa
 
 
 class UserContext(BaseModel):

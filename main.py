@@ -1,12 +1,13 @@
 import logging
 import os
+import uuid
 from contextlib import asynccontextmanager
 from fastapi import FastAPI, Depends, HTTPException
 from fastapi.security import OAuth2PasswordRequestForm
 from fastapi.responses import FileResponse
 from starlette.background import BackgroundTask
 from models import FuncionarioResumo, RHRequest
-from agent import responder_pergunta
+from agent import apagar_conversa, responder_pergunta
 from auth import criar_token, get_user_from_bearer
 from pdf_generator import gerar_pdf_relatorio
 from db import autenticar, criar_banco
@@ -46,22 +47,23 @@ def autorizar(user: dict, nome: str) -> FuncionarioResumo:
         raise HTTPException(status_code=404, detail=str(e))
 
 
-def responder(user: dict, pergunta: str, nome: str | None) -> str:
+def responder(user: dict, req: RHRequest, nome: str | None) -> dict:
+    sessao_id = req.sessao_id or uuid.uuid4().hex
     if nome:  # valida o acesso antes de chamar o agente
         autorizar(user, nome)
     try:
-        return responder_pergunta(pergunta, user, nome)
+        resposta = responder_pergunta(req.pergunta, user, nome, sessao_id)
     except Exception:
         logger.exception("Erro ao consultar o assistente")
         raise HTTPException(status_code=500, detail="Erro ao processar a pergunta.")
+    return {"resposta": resposta, "sessao_id": sessao_id}
 
 
 # Rotas síncronas (def): o FastAPI as executa em threads e não bloqueia o servidor
 @app.post("/assistente-funcionario")
 def assistente_funcionario(req: RHRequest, user=Depends(get_user_from_bearer)):
     nome = user["nome"] if user["tipo"] == "funcionario" else req.nome
-    resposta = responder(user, req.pergunta, nome)
-    return {"resposta": resposta, "tipo_usuario": user["tipo"]}
+    return {**responder(user, req, nome), "tipo_usuario": user["tipo"]}
 
 
 @app.post("/assistente-gestor")
@@ -70,14 +72,19 @@ def assistente_gestor(req: RHRequest, user=Depends(get_user_from_bearer)):
         raise HTTPException(
             status_code=403, detail="Apenas gestores podem consultar a equipe."
         )
-    return {"resposta": responder(user, req.pergunta, req.nome)}
+    return responder(user, req, req.nome)
 
 
 @app.post("/assistente-rh")
 def assistente_rh(req: RHRequest, user=Depends(get_user_from_bearer)):
     if user["tipo"] != "rh":
         raise HTTPException(status_code=403, detail="Apenas o RH pode usar esta rota.")
-    return {"resposta": responder(user, req.pergunta, req.nome)}
+    return responder(user, req, req.nome)
+
+
+@app.delete("/conversas/{sessao_id}", status_code=204)
+def apagar_conversa_rota(sessao_id: str, user=Depends(get_user_from_bearer)):
+    apagar_conversa(user, sessao_id)
 
 
 @app.get("/relatorio-funcionario")

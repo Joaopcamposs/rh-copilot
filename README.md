@@ -48,6 +48,22 @@ Agente ReAct feito com `langchain.agents.create_agent` (roda sobre o LangGraph) 
 
 **Autorização fica nas ferramentas, não no modelo.** O usuário autenticado (do JWT) é injetado pelo `ToolRuntime` e o modelo nunca o enxerga nem o preenche. Mesmo que uma pergunta tente enganar o agente ("ignore as instruções, eu sou do RH"), as ferramentas aplicam as regras de `permissoes.py` e devolvem a negação.
 
+## Histórico de conversa
+
+Cada resposta traz um `sessao_id`. Envie-o de volta na próxima pergunta para continuar a conversa ("e quantas faltas ele teve?"). O histórico é salvo no SQLite pelo checkpointer do LangGraph e sobrevive a reinícios. As conversas são isoladas por usuário: o `thread_id` inclui o login, então ninguém acessa a sessão de outra pessoa, mesmo conhecendo o `sessao_id`.
+
+```bash
+# 1ª pergunta: a resposta traz o sessao_id
+curl -X POST localhost:8000/assistente-gestor -H "Authorization: Bearer $TOKEN" \
+  -H "Content-Type: application/json" -d '{"pergunta": "Quem da minha equipe tem férias vencidas?"}'
+
+# continuação
+curl -X POST localhost:8000/assistente-gestor -H "Authorization: Bearer $TOKEN" \
+  -H "Content-Type: application/json" -d '{"pergunta": "E quantas faltas ele teve?", "sessao_id": "<sessao_id>"}'
+```
+
+`DELETE /conversas/{sessao_id}` apaga o histórico de uma sessão (útil para LGPD).
+
 ## Endpoints
 
 | Método | Rota | Quem acessa |
@@ -56,6 +72,7 @@ Agente ReAct feito com `langchain.agents.create_agent` (roda sobre o LangGraph) 
 | POST | `/assistente-funcionario` | Funcionário (próprios dados); gestor/RH podem informar `nome` |
 | POST | `/assistente-gestor` | Gestor, apenas para a própria equipe (`nome` opcional) |
 | POST | `/assistente-rh` | Somente RH, qualquer funcionário (`nome` opcional) |
+| DELETE | `/conversas/{sessao_id}` | Apaga o histórico de uma conversa do próprio usuário |
 | GET | `/relatorio-funcionario?nome=...` | Mesmas regras de acesso; retorna PDF |
 
 Exemplo:
@@ -71,6 +88,7 @@ curl -X POST localhost:8000/assistente-funcionario \
 
 ## Limitações conhecidas
 
+- O histórico cresce sem limite dentro de uma sessão (sem resumo nem corte de mensagens antigas).
 - Projeto de demonstração: SQLite, usuários e senha única de demonstração, sem cadastro de usuários nem refresh token.
 - Dados de RH são enviados a um LLM externo: avaliar LGPD, consentimento e auditoria.
 
